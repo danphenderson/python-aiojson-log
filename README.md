@@ -158,8 +158,17 @@ This keeps exception output inside the JSON document instead of appending raw mu
 - Output is valid JSONL even for quotes, newlines, and unicode
 - A context value that JSON cannot represent is logged as text instead of stopping the logger
 - If the writer fails, callers waiting on a full queue get a `RuntimeError` instead of blocking forever
+- Records still queued at a normal interpreter exit are written, even without `aclose()`, for up to 10 seconds. If that fails, a warning goes to stderr
+- A logger created before a fork keeps working in the child process, and records queued before the fork are written once, by the parent
 - One process-local logger instance is reused for the same resolved output path
 - File append coordination is handled explicitly for multiple processes on one machine
+
+### Limits
+
+- Call `aclose()` where you can. It is the only way to have write errors raised in your code
+- Queued records are lost if the process is killed by a signal it does not handle, including the default `SIGTERM`, or ends through `os._exit()`. This includes workers stopped by `multiprocessing.Pool.terminate()`
+- Forking waits for a file write in progress to finish
+- Extra sinks are shared with forked children as they are. A sink that holds locks, threads or connections must handle forks itself
 
 ### Non-goals
 

@@ -14,6 +14,11 @@ Initial supporting-project redesign of `aiojson-log`.
 - contributor instructions for local test and build workflows
 - CI coverage for modern Python versions and package build validation
 
+### Fixed
+
+- records still queued at a normal interpreter exit are written instead of being lost when `aclose()` was not called
+- loggers created before a fork write records from the child process instead of dropping them
+
 ### Changed
 
 - **breaking:** `get_logger()` is synchronous and must not be awaited
