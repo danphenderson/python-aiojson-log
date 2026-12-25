@@ -111,13 +111,13 @@ class LogEvent:
 
 
 def _dump_record(record: dict[str, Any], *, ensure_ascii: bool = False) -> str:
-    return json.dumps(record, ensure_ascii=ensure_ascii, default=str, sort_keys=True)
+    return json.dumps(record, ensure_ascii=ensure_ascii, default=str)
 
 
 def _json_safe(value: Any) -> Any:
     """Return a JSON-compatible copy of value, degrading to its repr and then to a placeholder."""
     try:
-        # The round trip turns every mapping key into a string, so the result can be sorted.
+        # The round trip leaves only plain JSON types, so the result can always be serialized again.
         return json.loads(json.dumps(value, default=str))
     except Exception:
         pass
@@ -219,7 +219,7 @@ class LoggerConfig:
 
     @property
     def path(self) -> Path:
-        return self.directory / f"{self.name}.ndjson"
+        return self.directory / f"{self.name}.jsonl"
 
     @property
     def lock_path(self) -> Path:

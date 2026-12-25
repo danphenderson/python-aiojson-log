@@ -12,14 +12,14 @@ aiojson_log = ["py.typed"]
 name = "aiojson-log"
 version = "0.2.0"
 requires-python = ">=3.10"
-description = "Async-friendly NDJSON logging with queue-backed writes and process-aware file locking."
+description = "Async-friendly JSONL logging with queue-backed writes and process-aware file locking."
 readme = "README.md"
 authors = [
     {name = "Daniel Henderson", email = "me@danhenderson.dev"},
 ]
 license = "MIT"
 license-files = ["LICENSE"]
-keywords = ["asyncio", "logging", "json", "ndjson", "structured-logging"]
+keywords = ["asyncio", "logging", "json", "jsonl", "ndjson", "structured-logging"]
 classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: Unix",

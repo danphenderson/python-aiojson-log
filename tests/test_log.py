@@ -88,12 +88,12 @@ def _multiprocess_worker(directory: str, name: str, count: int) -> None:
 
 
 @pytest.mark.asyncio
-async def test_basic_log_record_is_valid_ndjson(tmp_path: Path) -> None:
+async def test_basic_log_record_is_valid_jsonl(tmp_path: Path) -> None:
     logger = get_logger("service", directory=tmp_path)
     await logger.info("service started", context={"component": "api"})
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "service.ndjson")
+    records = await _read_records(tmp_path / "service.jsonl")
 
     assert records == [
         {
@@ -110,13 +110,34 @@ async def test_basic_log_record_is_valid_ndjson(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_default_output_is_jsonl_with_unsorted_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    async with get_logger("defaults") as logger:
+        await logger.info("ordered", context={"zebra": 1, "apple": 2})
+
+    records = await _read_records(tmp_path / "logs" / "defaults.jsonl")
+    assert list(records[0]) == [
+        "timestamp",
+        "logger",
+        "level",
+        "message",
+        "process_id",
+        "thread_id",
+        "context",
+        "exception",
+    ]
+    assert list(records[0]["context"]) == ["zebra", "apple"]
+
+
+@pytest.mark.asyncio
 async def test_messages_with_special_characters_round_trip(tmp_path: Path) -> None:
     logger = get_logger("escape", directory=tmp_path)
     message = 'quote " newline\nunicode snowman \u2603'
     await logger.info(message, context={"emoji_like": "\u2603"})
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "escape.ndjson")
+    records = await _read_records(tmp_path / "escape.jsonl")
 
     assert records[0]["message"] == message
     assert records[0]["context"] == {"emoji_like": "\u2603"}
@@ -132,12 +153,12 @@ async def test_record_processors_can_enrich_events(tmp_path: Path) -> None:
     await logger.info("processed")
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "processors.ndjson")
+    records = await _read_records(tmp_path / "processors.jsonl")
     assert records[0]["context"] == {"trace_id": "trace-123"}
 
 
 @pytest.mark.asyncio
-async def test_exception_logging_stays_single_line_ndjson(tmp_path: Path) -> None:
+async def test_exception_logging_stays_single_line_jsonl(tmp_path: Path) -> None:
     logger = get_logger("exceptions", directory=tmp_path)
 
     try:
@@ -147,7 +168,7 @@ async def test_exception_logging_stays_single_line_ndjson(tmp_path: Path) -> Non
 
     await logger.aclose()
 
-    raw_lines = (tmp_path / "exceptions.ndjson").read_text(encoding="utf-8").splitlines()
+    raw_lines = (tmp_path / "exceptions.jsonl").read_text(encoding="utf-8").splitlines()
 
     assert len(raw_lines) == 1
 
@@ -169,7 +190,7 @@ async def test_get_logger_reuses_instances_without_duplicate_output(tmp_path: Pa
     await logger_a.info("one record")
     await logger_b.aclose()
 
-    records = await _read_records(tmp_path / "shared.ndjson")
+    records = await _read_records(tmp_path / "shared.jsonl")
     assert [record["message"] for record in records] == ["one record"]
 
 
@@ -199,7 +220,7 @@ async def test_aclose_flushes_and_closed_logger_can_be_recreated(tmp_path: Path)
     await second.info("after reopen")
     await second.aclose()
 
-    records = await _read_records(tmp_path / "reopen.ndjson")
+    records = await _read_records(tmp_path / "reopen.jsonl")
     assert [record["message"] for record in records] == ["before close", "after reopen"]
 
 
@@ -214,7 +235,7 @@ async def test_concurrent_async_tasks_preserve_record_count(tmp_path: Path) -> N
     await asyncio.gather(*(worker(worker_id) for worker_id in range(4)))
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "tasks.ndjson")
+    records = await _read_records(tmp_path / "tasks.jsonl")
     assert len(records) == 60
 
 
@@ -236,7 +257,7 @@ async def test_threaded_callers_preserve_record_count(tmp_path: Path) -> None:
 
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "threads.ndjson")
+    records = await _read_records(tmp_path / "threads.jsonl")
     assert len(records) == 40
 
 
@@ -258,7 +279,7 @@ async def test_backpressure_path_waits_without_losing_records(tmp_path: Path, mo
     await logger.info("first")
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "backpressure.ndjson")
+    records = await _read_records(tmp_path / "backpressure.jsonl")
     assert [record["message"] for record in records] == ["first"]
 
 
@@ -278,7 +299,7 @@ async def test_extra_sink_failures_can_be_handled_without_breaking_file_logging(
     await logger.error("still persisted")
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "sink-errors.ndjson")
+    records = await _read_records(tmp_path / "sink-errors.jsonl")
     assert [record["message"] for record in records] == ["still persisted"]
     assert errors == ["1:failing sink received 1 event(s)"]
 
@@ -296,7 +317,7 @@ async def test_raise_on_sink_error_propagates_custom_sink_failures(tmp_path: Pat
     with pytest.raises(RuntimeError, match="writer thread failed"):
         await logger.aclose()
 
-    records = await _read_records(tmp_path / "sink-raise.ndjson")
+    records = await _read_records(tmp_path / "sink-raise.jsonl")
     assert [record["message"] for record in records] == ["raise sink error"]
 
 
@@ -321,7 +342,7 @@ async def test_unserializable_context_does_not_stop_the_writer(
     await logger.info("after")
     await logger.aclose()
 
-    records = await _read_records(tmp_path / "bad-record.ndjson")
+    records = await _read_records(tmp_path / "bad-record.jsonl")
     assert [record["message"] for record in records] == ["before", "bad", "after"]
     assert records[1]["context"] == {"kept": 1, "value": expected}
 
@@ -412,7 +433,7 @@ def test_multiprocess_writes_remain_parseable(tmp_path: Path) -> None:
         process.join(timeout=20)
         assert process.exitcode == 0
 
-    lines = (tmp_path / "multiprocess.ndjson").read_text(encoding="utf-8").splitlines()
+    lines = (tmp_path / "multiprocess.jsonl").read_text(encoding="utf-8").splitlines()
     records = [json.loads(line) for line in lines]
 
     assert len(records) == 60

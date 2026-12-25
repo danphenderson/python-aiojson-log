@@ -1,6 +1,6 @@
 # aiojson-log
 
-`aiojson-log` is a small Python library for async-friendly, structured logging to newline-delimited JSON files.
+`aiojson-log` is a small Python library for async-friendly, structured logging to JSON Lines (JSONL) files, also known as newline-delimited JSON (NDJSON).
 
 The project is intentionally narrow. It focuses on one job: writing one valid JSON object per line to a shared log file without doing disk I/O on the caller path.
 
@@ -9,14 +9,14 @@ The project is intentionally narrow. It focuses on one job: writing one valid JS
 - A package-root API for service-style logging: `from aiojson_log import get_logger`
 - A queue-based writer pipeline that keeps application coroutines off the file write path
 - A local-filesystem coordination model for multiple threads and multiple processes writing to one file
-- Strict NDJSON output written to `logs/<name>.ndjson` by default
+- Strict JSONL output written to `logs/<name>.jsonl` by default
 - A supporting portfolio project that emphasizes packaging, API clarity, tests, and documentation over feature breadth
 
 ## What It Is Not
 
 - Not a generic replacement for the standard-library `logging` module
 - Not a log shipping agent
-- Not a parser or analytics tool for NDJSON files
+- Not a parser or analytics tool for JSONL files
 - Not a network-filesystem-safe writer
 - Not a built-in rotation system; rotation is intentionally out of scope for v1
 
@@ -66,7 +66,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-The default output path is `logs/service.ndjson`.
+The default output path is `logs/service.jsonl`.
 
 ## Public API
 
@@ -120,11 +120,11 @@ The logger has two integration hooks:
 - `processors`: run on the caller path before enqueue. Use them for cheap enrichment such as trace IDs, request IDs, or precomputed third-party event IDs.
 - `sinks`: run on the writer path after the built-in file sink. Use them for fan-out integrations such as alerting, metrics, or third-party reporting.
 
-The built-in NDJSON file sink always runs first. If an extra sink fails, `on_sink_error` can observe the failure and `raise_on_sink_error=True` can make it fatal.
+The built-in JSONL file sink always runs first. If an extra sink fails, `on_sink_error` can observe the failure and `raise_on_sink_error=True` can make it fatal.
 
 ## Record Shape
 
-Each line is a single JSON object with this schema:
+Each line is a single JSON object with this schema, with top-level fields always in this order:
 
 ```json
 {
@@ -155,7 +155,7 @@ This keeps exception output inside the JSON document instead of appending raw mu
 ### Guarantees
 
 - The caller path enqueues records instead of writing them directly to disk
-- Output is valid NDJSON even for quotes, newlines, and unicode
+- Output is valid JSONL even for quotes, newlines, and unicode
 - A context value that JSON cannot represent is logged as text instead of stopping the logger
 - If the writer fails, callers waiting on a full queue get a `RuntimeError` instead of blocking forever
 - One process-local logger instance is reused for the same resolved output path
@@ -174,8 +174,8 @@ This repo includes four runnable examples:
 
 - [`examples/basic_service.py`](examples/basic_service.py): a minimal async service logger with a processor that injects shared service metadata
 - [`examples/exception_context.py`](examples/exception_context.py): structured exception logging with extra context
-- [`examples/multiprocess_append.py`](examples/multiprocess_append.py): multiple processes appending to one NDJSON file
-- [`examples/sentry_integration.py`](examples/sentry_integration.py): using a processor to send an error to Sentry and persist the returned event ID in the NDJSON log record
+- [`examples/multiprocess_append.py`](examples/multiprocess_append.py): multiple processes appending to one JSONL file
+- [`examples/sentry_integration.py`](examples/sentry_integration.py): using a processor to send an error to Sentry and persist the returned event ID in the JSONL log record
 
 The Sentry example is optional and requires `sentry-sdk`:
 

@@ -41,7 +41,7 @@ python examples/sentry_integration.py
 
 ## Expectations
 
-- keep the package focused on append-only NDJSON logging
+- keep the package focused on append-only JSONL logging
 - preserve the local-filesystem concurrency guarantees
 - avoid adding built-in rotation without revisiting the concurrency model
 - update docs and examples when the public API changes

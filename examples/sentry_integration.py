@@ -49,7 +49,7 @@ async def process_invoice(sentry_sdk) -> None:
     processor = SentryEventIdProcessor(sentry_sdk)
 
     # This integration uses a processor on purpose so the Sentry event ID is
-    # available before the file sink serializes the NDJSON record.
+    # available before the file sink serializes the JSONL record.
     async with get_logger("billing-with-sentry", processors=(processor,)) as logger:
         try:
             raise RuntimeError("card processor timeout")

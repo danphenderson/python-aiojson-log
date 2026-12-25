@@ -9,16 +9,18 @@
 - multiple threads and multiple processes can append to the same local log file
 - every line stays valid JSON
 
-## Why The Project Uses NDJSON
+## Why The Project Uses JSONL
 
-NDJSON keeps the storage format simple:
+JSONL keeps the storage format simple:
 
 - one record equals one line
 - records can be tailed with normal Unix tools
 - each record is independently parseable with `json.loads`
 - the writer never has to reopen and rewrite a large JSON array
 
-The package uses the `.ndjson` extension to make the format explicit.
+The package uses the `.jsonl` extension to make the format explicit.
+
+Keys are not sorted. Record fields follow the schema order and context keys keep the order the caller gave, which avoids sorting work on every record.
 
 ## Write Pipeline
 
@@ -29,7 +31,7 @@ The intended pipeline is:
 3. Optional processors enrich the event before enqueue.
 4. The event is enqueued into a thread-safe in-memory queue.
 5. A background writer thread drains queued records in batches.
-6. The built-in file sink writes NDJSON lines under a file lock.
+6. The built-in file sink writes JSONL lines under a file lock.
 7. Optional extra sinks can fan the same batch out to third-party integrations.
 
 This keeps file writes out of the coroutine call path while still preserving backpressure when the queue reaches capacity.
@@ -65,7 +67,7 @@ The package is not meant for:
 
 ## Exception Handling
 
-`logger.exception(...)` should keep exception information inside the JSON record. The writer should never append raw traceback text outside the JSON payload because that breaks NDJSON parsing and makes downstream tooling unreliable.
+`logger.exception(...)` should keep exception information inside the JSON record. The writer should never append raw traceback text outside the JSON payload because that breaks JSONL parsing and makes downstream tooling unreliable.
 
 ## Supporting Project Framing
 
