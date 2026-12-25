@@ -16,6 +16,9 @@ Initial supporting-project redesign of `aiojson-log`.
 
 ### Changed
 
+- **breaking:** `get_logger()` is synchronous and must not be awaited
+- **breaking:** the default level is `INFO` instead of `DEBUG`
+- **breaking:** `%`-style message arguments are replaced by the `context=` keyword
 - the project contract is now explicitly JSONL-first
 - the documented default output path is `logs/<name>.jsonl`
 - the built-in file sink class is named `JSONLFileSink`
