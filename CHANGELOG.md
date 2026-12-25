@@ -18,6 +18,7 @@ Initial supporting-project redesign of `aiojson-log`.
 
 - the project contract is now explicitly JSONL-first
 - the documented default output path is `logs/<name>.jsonl`
+- the built-in file sink class is named `JSONLFileSink`
 - record fields are written in schema order and context keys in the order given, instead of alphabetically
 - concurrency guarantees are described as local-filesystem, thread-aware, and process-aware
 

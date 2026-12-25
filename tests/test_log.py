@@ -404,12 +404,12 @@ def test_packaging_install_smoke(tmp_path: Path) -> None:
 import sys
 sys.path = [{str(target)!r}] + [path for path in sys.path if path not in ('', {str(repo_root)!r})]
 import aiojson_log
-from aiojson_log import AsyncJSONLogger, LogEvent, NDJSONFileSink, get_logger
+from aiojson_log import AsyncJSONLogger, JSONLFileSink, LogEvent, get_logger
 assert aiojson_log.__file__.startswith({str(target)!r})
 assert callable(get_logger)
 assert AsyncJSONLogger.__name__ == 'AsyncJSONLogger'
 assert LogEvent.__name__ == 'LogEvent'
-assert NDJSONFileSink.__name__ == 'NDJSONFileSink'
+assert JSONLFileSink.__name__ == 'JSONLFileSink'
 """
     subprocess.run(
         [sys.executable, "-c", code],

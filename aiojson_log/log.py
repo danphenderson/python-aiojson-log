@@ -169,7 +169,7 @@ def _run_processor(processor: RecordProcessorLike, event: LogEvent) -> LogEvent:
     return result
 
 
-class NDJSONFileSink:
+class JSONLFileSink:
     def __init__(self, path: Path, lock_path: Path, encoding: str = "utf-8", lock_timeout: float = 5.0):
         self._path = path
         self._lock_path = lock_path
@@ -238,7 +238,7 @@ class AsyncJSONLogger:
         self._state_lock = threading.Lock()
         self._closed = False
         self._writer_error: BaseException | None = None
-        self._file_sink = NDJSONFileSink(
+        self._file_sink = JSONLFileSink(
             path=self._path,
             lock_path=self._lock_path,
             encoding=config.encoding,
