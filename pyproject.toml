@@ -39,10 +39,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/danhenderson/aiojson-log"
-Documentation = "https://github.com/danhenderson/aiojson-log/blob/main/README.md"
-Repository = "https://github.com/danhenderson/aiojson-log"
-Changelog = "https://github.com/danhenderson/aiojson-log/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/danphenderson/python-aiojson-log"
+Documentation = "https://github.com/danphenderson/python-aiojson-log/blob/main/README.md"
+Repository = "https://github.com/danphenderson/python-aiojson-log"
+Changelog = "https://github.com/danphenderson/python-aiojson-log/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = [
