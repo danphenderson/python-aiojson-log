@@ -36,6 +36,18 @@ The intended pipeline is:
 
 This keeps file writes out of the coroutine call path while still preserving backpressure when the queue reaches capacity.
 
+## Process Exit And Forks
+
+The writer is a daemon thread, so Python does not wait for it at exit. An exit hook closes every open logger instead, with one time limit shared by all of them so that a stuck sink cannot block exit forever. `multiprocessing` children clear or skip `atexit` hooks depending on the Python version, so the hook is also registered as a `multiprocessing` finalizer.
+
+Threads do not survive a fork. Around each fork:
+
+- before: every logger's file lock is taken, so no batch is half written when memory is copied
+- in the parent: the locks are released and logging continues
+- in the child: each logger gets an empty queue, new locks and, on its first record, a new writer thread
+
+The child drops the queued records it inherited because the parent still writes them. Keeping them would duplicate lines.
+
 ## Extension Model
 
 The integration model is split on purpose:

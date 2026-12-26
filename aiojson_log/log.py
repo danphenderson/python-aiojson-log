@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
 import json
 import logging
 import os
 import queue
 import sys
 import threading
+import time
 import traceback
+import weakref
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from multiprocessing import util as mp_util
+from multiprocessing.process import parent_process
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Callable, Mapping, Protocol, Sequence
@@ -23,8 +28,12 @@ ExceptionInfo = tuple[type[BaseException] | None, BaseException | None, Tracebac
 
 _STOP = object()
 _WRITER_CHECK_INTERVAL = 0.1
+_EXIT_FLUSH_TIMEOUT = 10.0
 _LOGGER_REGISTRY: dict[Path, "AsyncJSONLogger"] = {}
 _LOGGER_REGISTRY_LOCK = threading.Lock()
+# Every logger in this process, including ones built without get_logger(). Take the registry lock first.
+_ALL_LOGGERS: weakref.WeakSet["AsyncJSONLogger"] = weakref.WeakSet()
+_ALL_LOGGERS_LOCK = threading.Lock()
 
 
 def _normalize_level(level: int | str) -> tuple[int, str]:
@@ -234,22 +243,37 @@ class AsyncJSONLogger:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._lock_path.parent.mkdir(parents=True, exist_ok=True)
         self._level_number, self._level_name = _normalize_level(config.level)
-        self._queue: queue.Queue[LogEvent | object] = queue.Queue(maxsize=config.queue_maxsize)
-        self._state_lock = threading.Lock()
         self._closed = False
-        self._writer_error: BaseException | None = None
         self._file_sink = JSONLFileSink(
             path=self._path,
             lock_path=self._lock_path,
             encoding=config.encoding,
             lock_timeout=config.lock_timeout,
         )
-        self._writer_thread = threading.Thread(
+        self._reset_writer_state()
+        with _ALL_LOGGERS_LOCK:
+            _ALL_LOGGERS.add(self)
+        self._start_writer()
+
+    def _reset_writer_state(self) -> None:
+        self._queue: queue.Queue[LogEvent | object] = queue.Queue(maxsize=self._config.queue_maxsize)
+        self._state_lock = threading.Lock()
+        # Held while the log file is open, so that a fork never copies a half-written batch.
+        self._file_lock = threading.Lock()
+        self._writer_error: BaseException | None = None
+        self._writer_thread: threading.Thread | None = None
+
+    def _start_writer(self) -> None:
+        thread = threading.Thread(
             target=self._writer_loop,
-            name=f"aiojson-log:{config.name}",
+            name=f"aiojson-log:{self._config.name}",
             daemon=True,
         )
-        self._writer_thread.start()
+        thread.start()
+        self._writer_thread = thread
+
+    def _writer_is_alive(self) -> bool:
+        return self._writer_thread is not None and self._writer_thread.is_alive()
 
     @property
     def name(self) -> str:
@@ -329,7 +353,7 @@ class AsyncJSONLogger:
             self._closed = True
             writer_thread = self._writer_thread
 
-        if writer_thread.is_alive():
+        if writer_thread is not None and writer_thread.is_alive():
             await asyncio.to_thread(self._put_while_writer_alive, _STOP)
             await asyncio.to_thread(writer_thread.join)
 
@@ -346,6 +370,9 @@ class AsyncJSONLogger:
         with self._state_lock:
             if self._closed:
                 raise RuntimeError("logger is closed")
+            if self._writer_thread is None:
+                # First record since a fork: the parent's writer thread does not exist in this process.
+                self._start_writer()
 
         try:
             self._queue.put_nowait(event)
@@ -358,13 +385,36 @@ class AsyncJSONLogger:
 
     def _put_while_writer_alive(self, item: LogEvent | object) -> bool:
         """Block until item is queued, or return False once no writer is left to make room for it."""
-        while self._writer_thread.is_alive():
+        while self._writer_is_alive():
             try:
                 self._queue.put(item, timeout=_WRITER_CHECK_INTERVAL)
                 return True
             except queue.Full:
                 continue
         return False
+
+    def _close_at_exit(self, deadline: float) -> str | None:
+        """Write what is still queued, and return a description of the problem if that fails."""
+        with self._state_lock:
+            if self._closed:
+                return None
+            self._closed = True
+            writer_thread = self._writer_thread
+
+        if writer_thread is None:
+            return None
+
+        try:
+            self._queue.put(_STOP, timeout=max(0.0, deadline - time.monotonic()))
+        except queue.Full:
+            pass
+        writer_thread.join(timeout=max(0.0, deadline - time.monotonic()))
+
+        if self._writer_error is not None:
+            return f"writer thread failed: {self._writer_error!r}"
+        if writer_thread.is_alive():
+            return "timed out while writing queued records"
+        return None
 
     def _writer_loop(self) -> None:
         try:
@@ -411,7 +461,8 @@ class AsyncJSONLogger:
         if not events:
             return
 
-        self._file_sink.emit_batch(events)
+        with self._file_lock:
+            self._file_sink.emit_batch(events)
 
         for sink in self._config.sinks:
             try:
@@ -462,7 +513,7 @@ def get_logger(
         existing = _LOGGER_REGISTRY.get(resolved_path)
         if existing is not None:
             if existing._closed:
-                if existing._writer_thread.is_alive():
+                if existing._writer_is_alive():
                     raise RuntimeError("logger is closing; wait for aclose() to finish before requesting it again")
                 _LOGGER_REGISTRY.pop(resolved_path, None)
                 existing = None
@@ -477,3 +528,63 @@ def get_logger(
         logger = AsyncJSONLogger(config)
         _LOGGER_REGISTRY[resolved_path] = logger
         return logger
+
+
+def _flush_all_at_exit() -> None:
+    """Write records from loggers that were never closed. The time limit is shared by all loggers."""
+    with _ALL_LOGGERS_LOCK:
+        loggers = list(_ALL_LOGGERS)
+
+    deadline = time.monotonic() + _EXIT_FLUSH_TIMEOUT
+    for logger in loggers:
+        problem = logger._close_at_exit(deadline)
+        if problem is not None and sys.stderr is not None:
+            print(f"aiojson-log: records for {logger.path} may be lost at exit: {problem}", file=sys.stderr)
+
+
+def _install_exit_hooks(_: Any = None) -> None:
+    atexit.register(_flush_all_at_exit)
+    if parent_process() is not None:
+        # Before Python 3.14, multiprocessing children skip atexit and only run these finalizers.
+        mp_util.Finalize(None, _flush_all_at_exit, exitpriority=0)
+
+
+# multiprocessing clears both kinds of hook when a child starts, then calls this to restore them.
+_install_exit_hooks()
+mp_util.register_after_fork(_install_exit_hooks, _install_exit_hooks)
+
+
+# Loggers whose file lock is held for the fork in progress. Guarded by _ALL_LOGGERS_LOCK.
+_FORKING_LOGGERS: list[AsyncJSONLogger] = []
+
+
+def _before_fork() -> None:
+    _LOGGER_REGISTRY_LOCK.acquire()
+    _ALL_LOGGERS_LOCK.acquire()
+    for logger in list(_ALL_LOGGERS):
+        logger._file_lock.acquire()
+        _FORKING_LOGGERS.append(logger)
+
+
+def _after_fork_in_parent() -> None:
+    while _FORKING_LOGGERS:
+        _FORKING_LOGGERS.pop()._file_lock.release()
+    _ALL_LOGGERS_LOCK.release()
+    _LOGGER_REGISTRY_LOCK.release()
+
+
+def _after_fork_in_child() -> None:
+    # Only the forking thread exists here. Queued records are dropped because the parent still writes
+    # them, and locks are replaced because their owners may be gone.
+    global _ALL_LOGGERS_LOCK, _LOGGER_REGISTRY_LOCK
+
+    while _FORKING_LOGGERS:
+        _FORKING_LOGGERS.pop()._reset_writer_state()
+    _ALL_LOGGERS_LOCK = threading.Lock()
+    _LOGGER_REGISTRY_LOCK = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(
+        before=_before_fork, after_in_parent=_after_fork_in_parent, after_in_child=_after_fork_in_child
+    )
