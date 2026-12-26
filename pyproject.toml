@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
@@ -21,10 +21,10 @@ license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["asyncio", "logging", "json", "jsonl", "ndjson", "structured-logging"]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: Unix",
     "Operating System :: POSIX",
-    "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -42,6 +42,7 @@ dependencies = [
 Homepage = "https://github.com/danphenderson/python-aiojson-log"
 Documentation = "https://github.com/danphenderson/python-aiojson-log/blob/main/README.md"
 Repository = "https://github.com/danphenderson/python-aiojson-log"
+Issues = "https://github.com/danphenderson/python-aiojson-log/issues"
 Changelog = "https://github.com/danphenderson/python-aiojson-log/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
@@ -51,7 +52,7 @@ test = [
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "setuptools>=61",
+    "setuptools>=77",
     "wheel"
 ]
 

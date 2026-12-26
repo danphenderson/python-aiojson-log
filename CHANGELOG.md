@@ -2,7 +2,7 @@
 
 This project follows a simple, human-readable changelog format.
 
-## [0.2.0] - Planned
+## [0.2.0] - 2026-12-25
 
 Initial supporting-project redesign of `aiojson-log`.
 
