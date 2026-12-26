@@ -39,6 +39,15 @@ python -m pip install sentry-sdk
 python examples/sentry_integration.py
 ```
 
+## Release
+
+Publishing a GitHub release uploads the package to PyPI through `.github/workflows/pypi_upload.yml`.
+
+1. Set the version in `pyproject.toml` and the release date in `CHANGELOG.md`, then merge to `main`.
+2. Publish a GitHub release from `main` with the tag `v<version>`, for example `v0.2.0`. The upload stops if the tag and version differ.
+
+The workflow uses PyPI [trusted publishing](https://docs.pypi.org/trusted-publishers/). The publisher on PyPI must match this repository, the workflow file name `pypi_upload.yml` and the environment `pypi`.
+
 ## Expectations
 
 - keep the package focused on append-only JSONL logging

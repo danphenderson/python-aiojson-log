@@ -1,5 +1,9 @@
 # aiojson-log
 
+[![CI](https://github.com/danphenderson/python-aiojson-log/actions/workflows/github-actions.yml/badge.svg?branch=main)](https://github.com/danphenderson/python-aiojson-log/actions/workflows/github-actions.yml)
+[![PyPI version](https://img.shields.io/pypi/v/aiojson-log.svg)](https://pypi.org/project/aiojson-log/)
+[![Supported Python versions](https://img.shields.io/pypi/pyversions/aiojson-log.svg)](https://pypi.org/project/aiojson-log/)
+
 `aiojson-log` is a small Python library for async-friendly, structured logging to JSON Lines (JSONL) files, also known as newline-delimited JSON (NDJSON).
 
 The project is intentionally narrow. It focuses on one job: writing one valid JSON object per line to a shared log file without doing disk I/O on the caller path.
@@ -34,7 +38,13 @@ If you need log rotation, use external tooling. Keeping rotation out of v1 makes
 
 ## Installation
 
-This repository is designed to be installable from a local checkout:
+```bash
+python -m pip install aiojson-log
+```
+
+Requires Python 3.10 or newer. CI runs on Linux, and development happens on macOS. Windows is not tested.
+
+To work on the project, install it from a local checkout:
 
 ```bash
 python -m pip install -e '.[test]'
@@ -181,10 +191,10 @@ This keeps exception output inside the JSON document instead of appending raw mu
 
 This repo includes four runnable examples:
 
-- [`examples/basic_service.py`](examples/basic_service.py): a minimal async service logger with a processor that injects shared service metadata
-- [`examples/exception_context.py`](examples/exception_context.py): structured exception logging with extra context
-- [`examples/multiprocess_append.py`](examples/multiprocess_append.py): multiple processes appending to one JSONL file
-- [`examples/sentry_integration.py`](examples/sentry_integration.py): using a processor to send an error to Sentry and persist the returned event ID in the JSONL log record
+- [`examples/basic_service.py`](https://github.com/danphenderson/python-aiojson-log/blob/main/examples/basic_service.py): a minimal async service logger with a processor that injects shared service metadata
+- [`examples/exception_context.py`](https://github.com/danphenderson/python-aiojson-log/blob/main/examples/exception_context.py): structured exception logging with extra context
+- [`examples/multiprocess_append.py`](https://github.com/danphenderson/python-aiojson-log/blob/main/examples/multiprocess_append.py): multiple processes appending to one JSONL file
+- [`examples/sentry_integration.py`](https://github.com/danphenderson/python-aiojson-log/blob/main/examples/sentry_integration.py): using a processor to send an error to Sentry and persist the returned event ID in the JSONL log record
 
 The Sentry example is optional and requires `sentry-sdk`:
 
@@ -195,9 +205,9 @@ python examples/sentry_integration.py
 
 ## Project Notes
 
-- Architecture note: [`docs/design.md`](docs/design.md)
-- Contributor workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Release notes: [`CHANGELOG.md`](CHANGELOG.md)
+- Architecture note: [`docs/design.md`](https://github.com/danphenderson/python-aiojson-log/blob/main/docs/design.md)
+- Contributor workflow: [`CONTRIBUTING.md`](https://github.com/danphenderson/python-aiojson-log/blob/main/CONTRIBUTING.md)
+- Release notes: [`CHANGELOG.md`](https://github.com/danphenderson/python-aiojson-log/blob/main/CHANGELOG.md)
 
 ## Why This Exists
 
